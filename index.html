@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>指導碁</title>
+<meta name="theme-color" content="#f1ede3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="指導碁">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column. Board first, then controls, then the teacher's comment. */
+:root{
+  --ink:#1f2521;
+  --paper:#f1ede3;
+  --surface:#fbf9f3;
+  --accent:#a63d2a;
+  --muted:#6a6759;
+  --rule:#d9d3c3;
+  --display:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  --body:"Noto Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:12px}
+h1{font-family:var(--display);font-size:28px;margin:0;letter-spacing:.08em}
+h2{font-family:var(--display);font-size:16px;margin:0 0 6px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head p{margin:0;color:var(--muted);font-size:13px}
+.status{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.turn{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+.dot{width:14px;height:14px;border-radius:50%;border:1px solid #222;flex:none}
+.dot.b{background:#111}.dot.w{background:#fff}
+.stats{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.boardwrap{border-radius:8px;box-shadow:0 1px 0 var(--rule),0 6px 18px rgba(60,45,20,.18);overflow:hidden;line-height:0}
+#board{width:100%;height:auto;display:block;touch-action:manipulation;cursor:pointer;user-select:none;-webkit-user-select:none}
+.hint{font-size:13px;color:var(--muted);min-height:1.4em}
+.actions{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.actions.quick{grid-template-columns:1fr 1fr}
+.actions.quick #btnPlay{display:none}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--ink);background:var(--surface);border-radius:6px;padding:0 12px;cursor:pointer;font-weight:500}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
+.panel p{margin:0;line-height:1.75;font-size:15px;max-width:65ch;white-space:pre-wrap}
+.panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.err{color:var(--accent);font-weight:500}
+details{background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+summary{cursor:pointer;padding:12px 14px;font-weight:700;min-height:44px;display:flex;align-items:center}
+details>div{padding:0 14px 14px;display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+select,input[type=text],input[type=password],textarea{min-height:44px;border:1px solid var(--rule);background:#fff;border-radius:6px;padding:8px 10px;width:100%}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;min-height:140px;line-height:1.3}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.log{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;line-height:1.6}
+.log b{font-variant-numeric:tabular-nums}
+.score{font-variant-numeric:tabular-nums;font-size:15px;line-height:1.8}
+.score strong{font-family:var(--display);font-size:20px}
+#qboard{width:100%;height:auto;display:block;touch-action:manipulation;cursor:pointer;user-select:none;-webkit-user-select:none}
+.lesson{background:#fff;border:1px solid var(--rule);border-radius:8px}
+.lesson summary{font-size:15px}
+.lesson>div{padding:0 12px 12px;display:grid;gap:8px}
+.lesson p{margin:0;line-height:1.75;font-size:14px;white-space:pre-wrap}
+.lgroup{font-family:var(--display);font-size:15px;margin:6px 0 0}
+.dia{display:block;width:100%;max-width:300px;margin:4px auto 0;border-radius:6px;box-shadow:0 1px 0 var(--rule),0 4px 12px rgba(60,45,20,.15)}
+.dcap{font-size:13px;color:var(--muted);text-align:center;margin:0}
+@media (max-width:400px){.grid2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="head">
+    <h1>指導碁</h1>
+    <p id="rule">19路盤 · 日本ルール</p>
+  </header>
+
+  <section class="status" aria-live="polite">
+    <div class="turn"><span id="turnDot" class="dot b"></span><span id="turnText"></span></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <div class="boardwrap"><svg id="board" viewBox="0 0 600 600" role="img" aria-label="19路盤"></svg></div>
+  <div class="hint" id="hint"></div>
+
+  <div class="actions">
+    <button id="btnPlay" class="primary" type="button">ここに打つ</button>
+    <button id="btnPass" type="button">パス</button>
+    <button id="btnUndo" type="button">一手戻す</button>
+  </div>
+
+  <section class="panel" id="coach">
+    <h2>Claudeと対局（チャット連携）</h2>
+    <p id="coachText"></p>
+    <div class="row" id="coachActions"></div>
+    <div id="chatbox" style="display:grid;gap:8px;margin-top:10px">
+      <button id="btnCopy" type="button">① 局面をコピー（Claudeのチャットに貼り付け）</button>
+      <textarea id="posText" readonly hidden aria-label="局面テキスト"></textarea>
+      <p class="hint" id="copyMsg" style="margin:0"></p>
+      <label>② Claudeの返信を貼り付け（手の座標を自動で読み取ります）
+        <textarea id="manualMove" aria-label="Claudeの返信" placeholder="手: Q16 …" style="min-height:76px;font-family:inherit;font-size:14px"></textarea>
+      </label>
+      <button id="btnManual" class="primary" type="button">Claudeの手を反映</button>
+      <p class="hint" id="manualMsg" style="margin:0"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="result" hidden>
+    <h2>終局</h2>
+    <div class="score" id="scoreText"></div>
+    <p id="reviewText" style="margin-top:8px"></p>
+    <div class="row" id="resultActions"></div>
+  </section>
+
+  <details id="lesson">
+    <summary>基本形・手筋の解説</summary>
+    <div id="lessonBody"></div>
+  </details>
+
+  <details id="daily">
+    <summary id="dailySum">今日の一問</summary>
+    <div>
+      <p class="hint" id="dailyInfo"></p>
+      <div class="boardwrap" id="qwrap" hidden><svg id="qboard" viewBox="0 0 600 600" role="img" aria-label="問題図"></svg></div>
+      <p id="qText" style="margin:0;line-height:1.75;font-size:15px;white-space:pre-wrap"></p>
+      <div id="qActions" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <p class="hint">問題は碁のルールで正解を検証済みの問題集から出ます（読みの範囲は最大3手先）。問題の難しさは「新しい対局」で選んだ棋力で決まります。間違えた問題は1・3・7・14日後に復習として出ます。</p>
+    </div>
+  </details>
+
+  <details id="learn">
+    <summary>学習記録・学びノート</summary>
+    <div>
+      <div class="score" id="learnStats"></div>
+      <h2 style="margin:4px 0 0">弱点の傾向</h2>
+      <div id="weakBars"></div>
+      <p class="hint">間違えた問題と、メモの分野から記録されます。数字が大きいほど、最近つまずいています。</p>
+      <h2 style="margin:4px 0 0">学びノート</h2>
+      <label>学びメモを追加（対局後にClaudeの講評から転記など）
+        <textarea id="noteIn" style="min-height:64px;font-family:inherit;font-size:14px" placeholder="例: 端のアタリを見落とした"></textarea>
+      </label>
+      <div class="grid2">
+        <select id="noteCat" aria-label="分野"><option value="">分野なし</option></select>
+        <button id="btnNote" type="button">ノートに追加</button>
+      </div>
+      <ul class="log" id="noteList"></ul>
+    </div>
+  </details>
+
+  <details id="opts">
+    <summary>操作設定</summary>
+    <div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px">
+        <input id="chkQuick" type="checkbox" style="width:22px;height:22px">
+        タップですぐ打つ（確認なし）
+      </label>
+      <p class="hint">オフにすると、1回目のタップで仮置き、確定してから着手します。</p>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px">
+        <input id="chkAtari" type="checkbox" style="width:22px;height:22px">
+        アタリの石を赤い縁で表示
+      </label>
+      <p class="hint">呼吸点が1つだけの石（アタリ）に赤い縁が付きます。取られそうな石の確認に。</p>
+      <label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);min-height:44px">
+        <input id="chkNums" type="checkbox" style="width:22px;height:22px">
+        手数を石に表示
+      </label>
+    </div>
+  </details>
+
+  <details id="newgame">
+    <summary>新しい対局</summary>
+    <div>
+      <div class="grid2">
+        <label>置き石
+          <select id="selH">
+            <option value="0">互先（コミ6.5目）</option>
+            <option value="2">2子</option><option value="3">3子</option><option value="4">4子</option>
+            <option value="5">5子</option><option value="6">6子</option><option value="7">7子</option>
+            <option value="8">8子</option><option value="9">9子</option>
+          </select>
+        </label>
+        <label>あなたの色
+          <select id="selUser"><option value="1">黒（先手）</option><option value="2">白（後手）</option></select>
+        </label>
+      </div>
+      <label>棋力の目安
+        <select id="selLevel">
+          <option value="beginner">入門（20級以下）</option>
+          <option value="kyu1">初級（19〜10級）</option>
+          <option value="kyu2">中級（9〜1級）</option>
+          <option value="dan">有段者</option>
+        </select>
+      </label>
+      <button id="btnStart" class="primary" type="button">この設定で対局開始</button>
+    </div>
+  </details>
+
+  <details id="logbox">
+    <summary>解説ログ</summary>
+    <div><ul class="log" id="log"></ul>
+      <button id="btnSgf" type="button">棋譜（SGF）をコピー</button>
+      <textarea id="sgfBox" readonly hidden aria-label="SGF棋譜"></textarea>
+      <p class="hint" id="sgfMsg"></p></div>
+  </details>
+</main>
+
+<script>
+
+(() => {
+"use strict";
+const N = 19, C = 30, M = 30, VB = C * (N - 1) + M * 2;
+const COLS = "ABCDEFGHJKLMNOPQRST";
+const KEY = "shido-go-v1";
+const LV = {
+  beginner: "入門（20級以下）。ルールを覚え始めたところ。アタリ・ダメ・取り方など基本用語は一言で説明する。",
+  kyu1: "初級（19〜10級）。基本の手筋と石の方向を学んでいる。",
+  kyu2: "中級（9〜1級）。定石や形の判断を学んでいる。",
+  dan: "有段者。大局観や効率を重視した指摘をしてよい。"
+};
+
+/* ---------- 座標 ---------- */
+const nm = (x, y) => COLS[x] + (N - y);
+function parse(s) {
+  s = String(s || "").trim().toUpperCase();
+  if (s === "PASS" || s === "パス") return "pass";
+  const m = /^([A-HJ-T])\s*(\d{1,2})$/.exec(s);
+  if (!m) return null;
+  const x = COLS.indexOf(m[1]), r = +m[2];
+  if (r < 1 || r > N) return null;
+  return { x, y: N - r };
+}
+const nbCache = [];
+for (let i = 0; i < N * N; i++) {
+  const x = i % N, y = (i / N) | 0, a = [];
+  if (x > 0) a.push(i - 1); if (x < N - 1) a.push(i + 1);
+  if (y > 0) a.push(i - N); if (y < N - 1) a.push(i + N);
+  nbCache.push(a);
+}
+const nb = i => nbCache[i];
+
+/* ---------- 置き石 ---------- */
+const P = (c, r) => [COLS.indexOf(c), N - r];
+const Q4 = P("Q",4), D16 = P("D",16), Q16 = P("Q",16), D4 = P("D",4);
+const D10 = P("D",10), Q10 = P("Q",10), K16 = P("K",16), K4 = P("K",4), K10 = P("K",10);
+const HANDI = {
+  0: [],
+  2: [Q4, D16],
+  3: [Q4, D16, Q16],
+  4: [Q4, D16, Q16, D4],
+  5: [Q4, D16, Q16, D4, K10],
+  6: [Q4, D16, Q16, D4, D10, Q10],
+  7: [Q4, D16, Q16, D4, D10, Q10, K10],
+  8: [Q4, D16, Q16, D4, D10, Q10, K16, K4],
+  9: [Q4, D16, Q16, D4, D10, Q10, K16, K4, K10]
+};
+const komiOf = h => h ? 0.5 : 6.5;
+
+/* ---------- 碁のルール ---------- */
+function group(b, i) {
+  const c = b[i], stones = [i], seen = new Set([i]), libs = new Set();
+  for (let k = 0; k < stones.length; k++) {
+    for (const n of nb(stones[k])) {
+      if (b[n] === 0) libs.add(n);
+      else if (b[n] === c && !seen.has(n)) { seen.add(n); stones.push(n); }
+    }
+  }
+  return { stones, libs };
+}
+function tryPlay(st, i, c) {
+  if (st.board[i] !== 0) return { error: "そこには石があります" };
+  if (i === st.ko) return { error: "コウです。他に一手打ってから取り返せます" };
+  const b = st.board.slice(); b[i] = c;
+  const o = 3 - c, cap = [];
+  for (const n of nb(i)) {
+    if (b[n] === o) {
+      const g = group(b, n);
+      if (g.libs.size === 0) for (const s of g.stones) { b[s] = 0; cap.push(s); }
+    }
+  }
+  const mine = group(b, i);
+  if (mine.libs.size === 0) return { error: "自殺手は打てません" };
+  let ko = -1;
+  if (cap.length === 1 && mine.stones.length === 1 && mine.libs.size === 1) ko = cap[0];
+  return { board: b, ko, cap: cap.length };
+}
+function replay(moves, h) {
+  const board = Array(N * N).fill(0);
+  const hs = HANDI[h] || [];
+  for (const [x, y] of hs) board[y * N + x] = 1;
+  let turn = hs.length ? 2 : 1, ko = -1, passes = 0, last = -1;
+  const caps = { 1: 0, 2: 0 }, seq = [];
+  let cur = board;
+  for (const m of moves) {
+    if (m === "pass") { passes++; ko = -1; last = -1; seq.push({ c: turn, m }); turn = 3 - turn; continue; }
+    const p = parse(m);
+    if (!p || p === "pass") return { error: "棋譜が壊れています" };
+    const i = p.y * N + p.x;
+    const r = tryPlay({ board: cur, ko }, i, turn);
+    if (r.error) return { error: r.error };
+    cur = r.board; ko = r.ko; caps[turn] += r.cap; passes = 0; last = i;
+    seq.push({ c: turn, m }); turn = 3 - turn;
+  }
+  return { board: cur, turn, caps, ko, passes, last, seq };
+}
+function scoreOf(G, dead, komi) {
+  const b = G.board.slice(), dc = { 1: 0, 2: 0 };
+  for (const i of dead) { dc[b[i]]++; b[i] = 0; }
+  const seen = new Uint8Array(N * N), mark = Array(N * N).fill(0), ter = { 1: 0, 2: 0 };
+  for (let s = 0; s < N * N; s++) {
+    if (b[s] !== 0 || seen[s]) continue;
+    const reg = [s], borders = new Set(); seen[s] = 1;
+    for (let k = 0; k < reg.length; k++) {
+      for (const n of nb(reg[k])) {
+        if (b[n] === 0) { if (!seen[n]) { seen[n] = 1; reg.push(n); } }
+        else borders.add(b[n]);
+      }
+    }
+    if (borders.size === 1) {
+      const o = [...borders][0];
+      for (const p of reg) { mark[p] = o; if (G.board[p] === 0) ter[o]++; }
+    }
+  }
+  const black = ter[1] + G.caps[1] + dc[2];
+  const white = ter[2] + G.caps[2] + dc[1] + komi;
+  return { black, white, mark, ter, dc };
+}
+
+/* ---------- 状態 ---------- */
+let S = { h: 0, user: 1, level: "kyu1", moves: [], comments: {}, resign: 0 };
+let G = null, pending = -1, errMsg = "";
+let dead = new Set();
+let copyMsg = "", manualMsg = "";
+let resignArm = false, sgfMsg = "", showAtari = false, showNums = false;
+try { showAtari = localStorage.getItem("shido-go-atari") === "1"; showNums = localStorage.getItem("shido-go-nums") === "1"; } catch (e) {}
+let quick = false;
+try { quick = localStorage.getItem("shido-go-quick") === "1"; } catch (e) {}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() {
+  try {
+    const t = localStorage.getItem(KEY);
+    if (!t) return;
+    const o = JSON.parse(t);
+    if (o && Array.isArray(o.moves) && HANDI[o.h] !== undefined) {
+      S = { h: o.h, user: o.user === 2 ? 2 : 1, level: LV[o.level] ? o.level : "kyu1", moves: o.moves.map(String), comments: o.comments || {}, resign: o.resign === 1 || o.resign === 2 ? o.resign : 0 };
+    }
+  } catch (e) {}
+}
+function derive() {
+  let g = replay(S.moves, S.h);
+  if (g.error) { S.moves = []; S.comments = {}; g = replay([], S.h); }
+  G = g;
+  for (const k of Object.keys(S.comments)) if (+k >= S.moves.length) delete S.comments[k];
+}
+const phase = () => (S.resign ? "over" : G.passes >= 2 ? "scoring" : "play");
+const colorName = c => (c === 1 ? "黒" : "白");
+const komi = () => komiOf(S.h);
+
+/* ---------- 盤の描画 ---------- */
+const svg = document.getElementById("board");
+function renderBoard() {
+  let s = '<defs>' +
+    '<radialGradient id="gb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6b6b6b"/><stop offset="1" stop-color="#0d0d0d"/></radialGradient>' +
+    '<radialGradient id="gw" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc9bb"/></radialGradient>' +
+    '<linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcb56e"/><stop offset="1" stop-color="#d0a45a"/></linearGradient></defs>';
+  s += `<rect width="${VB}" height="${VB}" fill="url(#wood)"/>`;
+  const end = M + C * (N - 1);
+  for (let i = 0; i < N; i++) {
+    const p = M + i * C, w = (i === 0 || i === N - 1) ? 1.8 : 1;
+    s += `<line x1="${p}" y1="${M}" x2="${p}" y2="${end}" stroke="#3a2e1c" stroke-width="${w}"/>`;
+    s += `<line x1="${M}" y1="${p}" x2="${end}" y2="${p}" stroke="#3a2e1c" stroke-width="${w}"/>`;
+  }
+  for (const a of [3, 9, 15]) for (const b of [3, 9, 15])
+    s += `<circle cx="${M + a * C}" cy="${M + b * C}" r="3.6" fill="#3a2e1c"/>`;
+  for (let i = 0; i < N; i++) {
+    const p = M + i * C;
+    s += `<text x="${p}" y="15" font-size="11" text-anchor="middle" fill="#3a2e1c" opacity=".75">${COLS[i]}</text>`;
+    s += `<text x="${p}" y="${VB - 6}" font-size="11" text-anchor="middle" fill="#3a2e1c" opacity=".75">${COLS[i]}</text>`;
+    s += `<text x="10" y="${p + 4}" font-size="11" text-anchor="middle" fill="#3a2e1c" opacity=".75">${N - i}</text>`;
+    s += `<text x="${VB - 10}" y="${p + 4}" font-size="11" text-anchor="middle" fill="#3a2e1c" opacity=".75">${N - i}</text>`;
+  }
+  const sc = phase() === "scoring" ? scoreOf(G, dead, komi()) : null;
+  for (let i = 0; i < N * N; i++) {
+    const c = G.board[i];
+    if (!c) continue;
+    const cx = M + (i % N) * C, cy = M + ((i / N) | 0) * C;
+    const op = dead.has(i) ? 0.35 : 1;
+    s += `<g opacity="${op}"><circle cx="${cx + 1.2}" cy="${cy + 1.8}" r="14.2" fill="#000" opacity=".28"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="14.2" fill="url(#${c === 1 ? "gb" : "gw"})"${c === 2 ? ' stroke="#9a9484" stroke-width=".8"' : ""}/></g>`;
+  }
+  if (showAtari && phase() === "play") {
+    const seenA = new Set();
+    for (let i = 0; i < N * N; i++) {
+      if (!G.board[i] || seenA.has(i)) continue;
+      const g = group(G.board, i);
+      g.stones.forEach(q => seenA.add(q));
+      if (g.libs.size !== 1) continue;
+      for (const q of g.stones) {
+        const cx = M + (q % N) * C, cy = M + ((q / N) | 0) * C;
+        s += `<circle cx="${cx}" cy="${cy}" r="14.2" fill="none" stroke="#c0392b" stroke-width="2.8"/>`;
+      }
+    }
+  }
+  if (showNums) {
+    const num = {};
+    G.seq.forEach((q, k) => { if (q.m !== "pass") { const p = parse(q.m); num[p.y * N + p.x] = k + 1; } });
+    for (const key in num) {
+      const i = +key;
+      if (!G.board[i]) continue;
+      const cx = M + (i % N) * C, cy = M + ((i / N) | 0) * C, c = G.board[i];
+      const fill = i === G.last ? (c === 1 ? "#ff6b5b" : "#c0392b") : (c === 1 ? "#fff" : "#111");
+      s += `<text x="${cx}" y="${cy + 3.8}" font-size="${num[key] > 99 ? 9 : 11.5}" font-weight="700" text-anchor="middle" fill="${fill}">${num[key]}</text>`;
+    }
+  }
+  if (sc) {
+    for (let i = 0; i < N * N; i++) {
+      const o = sc.mark[i];
+      if (!o) continue;
+      const cx = M + (i % N) * C, cy = M + ((i / N) | 0) * C;
+      s += `<rect x="${cx - 4.5}" y="${cy - 4.5}" width="9" height="9" fill="${o === 1 ? "#111" : "#fff"}" stroke="#111" stroke-width="1"/>`;
+    }
+  }
+  if (G.last >= 0 && !showNums) {
+    const c = G.board[G.last], cx = M + (G.last % N) * C, cy = M + ((G.last / N) | 0) * C;
+    s += `<circle cx="${cx}" cy="${cy}" r="6" fill="none" stroke="${c === 1 ? "#fff" : "#111"}" stroke-width="2"/>`;
+  }
+  if (G.ko >= 0) {
+    const cx = M + (G.ko % N) * C, cy = M + ((G.ko / N) | 0) * C;
+    s += `<rect x="${cx - 5}" y="${cy - 5}" width="10" height="10" fill="none" stroke="#a63d2a" stroke-width="2"/>`;
+  }
+  if (pending >= 0) {
+    const cx = M + (pending % N) * C, cy = M + ((pending / N) | 0) * C;
+    s += `<circle cx="${cx}" cy="${cy}" r="14.2" fill="${S.user === 1 ? "#111" : "#fff"}" opacity=".55"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="#a63d2a" stroke-width="2" stroke-dasharray="4 3"/>`;
+  }
+  svg.innerHTML = s;
+}
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+const canPlay = () => phase() === "play" && G.turn === S.user;
+
+function renderUI() {
+  const ph = phase();
+  $("rule").textContent = `19路盤 · 日本ルール · コミ${komi()}目` + (S.h ? ` · ${S.h}子局` : "");
+  const dot = $("turnDot");
+  let t;
+  if (ph === "over") { t = colorName(S.resign) + "の投了"; dot.className = "dot"; dot.style.background = "#c9c2ae"; }
+  else if (ph === "scoring") { t = "終局 · 死に石をタップして選択"; dot.className = "dot"; dot.style.background = "#c9c2ae"; }
+  else {
+    dot.style.background = ""; dot.className = "dot " + (G.turn === 1 ? "b" : "w");
+    t = G.turn === S.user ? `あなたの番（${colorName(S.user)}）` : `Claudeの番（${colorName(3 - S.user)}）`;
+  }
+  $("turnText").textContent = t;
+  $("stats").textContent = `黒の取り石 ${G.caps[1]} · 白の取り石 ${G.caps[2]} · ${S.moves.length}手`;
+
+  let hint = "";
+  document.querySelector(".actions").classList.toggle("quick", quick);
+  if (ph === "play" && G.turn === S.user && quick) hint = "打ちたい交点をタップすると、すぐ着手します";
+  else if (ph === "play" && G.turn === S.user) hint = pending >= 0 ? `${nm(pending % N, (pending / N) | 0)} に打つ予定。もう一度タップするか「ここに打つ」で確定` : "打ちたい交点をタップ（確定前に位置を調整できます）";
+  $("hint").textContent = hint;
+
+  $("btnPlay").disabled = !(canPlay() && pending >= 0);
+  $("btnPass").disabled = !canPlay();
+  $("btnUndo").disabled = S.moves.length === 0 && !S.resign;
+
+  /* チャット連携パネル */
+  const ct = $("coachText"), ca = $("coachActions");
+  ca.textContent = ""; ct.className = "";
+  const keys = Object.keys(S.comments).map(Number).sort((a, b) => b - a);
+  let msg = keys.length ? `${keys[0] + 1}手目　${S.comments[keys[0]].text || S.comments[keys[0]]}\n\n` : "";
+  if (ph === "play") msg += G.turn === S.user ? "あなたの番です。盤をタップして打ってください。" : "Claudeの番です。①で局面をコピーしてClaudeのチャットに送り、返信を②に貼り付けてください。";
+  else if (ph === "scoring") msg += "終局です。死に石をタップして選び、結果を確認してください。";
+  else msg += "投了で終局しました。";
+  if (errMsg) { ct.className = "err"; msg = errMsg; }
+  ct.textContent = msg;
+  $("chatbox").hidden = ph !== "play";
+  if (ph === "play" && S.moves.length > 0) addBtn(ca, resignArm ? "本当に投了する" : "投了", doResign);
+
+  /* 結果欄 */
+  const rs = $("result");
+  rs.hidden = ph === "play";
+  if (ph !== "play") {
+    const sd = $("scoreText"); sd.textContent = "";
+    if (ph === "over") {
+      const st = document.createElement("strong"); st.textContent = colorName(3 - S.resign) + "の中押し勝ち";
+      sd.append(st, document.createElement("br"), colorName(S.resign) + "が投了しました。「一手戻す」で取り消せます。");
+    } else {
+      const sc = scoreOf(G, dead, komi());
+      const diff = sc.black - sc.white;
+      const win = diff > 0 ? `黒の${diff}目勝ち` : diff < 0 ? `白の${-diff}目勝ち` : "持碁";
+      sd.append(`黒 ${sc.black}目（地${sc.ter[1]} + 取り石${G.caps[1] + sc.dc[2]}）`, document.createElement("br"),
+        `白 ${sc.white}目（地${sc.ter[2]} + 取り石${G.caps[2] + sc.dc[1]} + コミ${komi()}）`, document.createElement("br"));
+      const st = document.createElement("strong"); st.textContent = win; sd.append(st,
+        document.createElement("br"), "セキは自動判定しません。盤上の■は各自の地です。");
+    }
+    const ra = $("resultActions"); ra.textContent = "";
+    addBtn(ra, "新しい対局", () => { $("newgame").open = true; $("newgame").scrollIntoView({ behavior: "smooth", block: "center" }); });
+  }
+
+  $("copyMsg").textContent = copyMsg;
+  $("sgfMsg").textContent = sgfMsg;
+  $("manualMsg").textContent = manualMsg;
+  renderLearn();
+
+  /* ログ */
+  const lg = $("log"); lg.textContent = "";
+  const ks = Object.keys(S.comments).map(Number).sort((a, b) => a - b);
+  if (!ks.length) { const li = document.createElement("li"); li.textContent = "まだ解説はありません。Claudeの返信を貼り付けると、ここに残ります。"; lg.append(li); }
+  for (const k of ks) {
+    const li = document.createElement("li");
+    const b = document.createElement("b"); b.textContent = `${k + 1}手目 ${S.moves[k] === "pass" ? "パス" : S.moves[k]}　`;
+    li.append(b, S.comments[k].text || S.comments[k]);
+    lg.append(li);
+  }
+}
+function addBtn(parent, label, fn, disabled) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.disabled = !!disabled;
+  b.addEventListener("click", fn); parent.append(b);
+}
+function render() { renderBoard(); renderUI(); }
+
+/* ---------- 着手 ---------- */
+function commit(move, comment) {
+  S.moves.push(move);
+  if (comment) S.comments[S.moves.length - 1] = { text: comment };
+  pending = -1; dead = new Set(); errMsg = ""; manualMsg = ""; resignArm = false;
+  save(); derive(); render();
+}
+function userPlay(i) {
+  const r = tryPlay({ board: G.board, ko: G.ko }, i, S.user);
+  if (r.error) { $("hint").textContent = r.error; pending = -1; renderBoard(); return; }
+  commit(nm(i % N, (i / N) | 0));
+}
+svg.addEventListener("click", e => {
+  const rc = svg.getBoundingClientRect();
+  const vx = (e.clientX - rc.left) / rc.width * VB, vy = (e.clientY - rc.top) / rc.height * VB;
+  const x = Math.round((vx - M) / C), y = Math.round((vy - M) / C);
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const i = y * N + x;
+  if (phase() === "scoring") {
+    if (!G.board[i]) return;
+    const g = group(G.board, i).stones;
+    const allDead = g.every(s => dead.has(s));
+    for (const s of g) allDead ? dead.delete(s) : dead.add(s);
+    render(); return;
+  }
+  if (!canPlay()) return;
+  if (G.board[i]) { $("hint").textContent = "そこには石があります"; return; }
+  if (quick || pending === i) { userPlay(i); return; }
+  pending = i; render();
+});
+$("btnPlay").addEventListener("click", () => { if (canPlay() && pending >= 0) userPlay(pending); });
+$("btnPass").addEventListener("click", () => { if (canPlay()) commit("pass"); });
+$("btnUndo").addEventListener("click", () => {
+  if (S.resign) { S.resign = 0; save(); render(); return; }
+  if (!S.moves.length) return;
+  S.moves.pop();
+  let g = replay(S.moves, S.h);
+  while (S.moves.length && g.turn !== S.user) { S.moves.pop(); g = replay(S.moves, S.h); }
+  pending = -1; dead = new Set(); errMsg = ""; save(); derive(); render();
+});
+
+/* ---------- 局面テキストと返信の読み取り ---------- */
+function boardText() {
+  let s = "   " + COLS.split("").join(" ") + "\n";
+  for (let y = 0; y < N; y++) {
+    const r = String(N - y).padStart(2, " ");
+    let row = "";
+    for (let x = 0; x < N; x++) row += (G.board[y * N + x] === 1 ? "X" : G.board[y * N + x] === 2 ? "O" : ".") + (x < N - 1 ? " " : "");
+    s += r + " " + row + " " + r + "\n";
+  }
+  return s + "   " + COLS.split("").join(" ");
+}
+function positionText() {
+  const cc = 3 - S.user;
+  const hist = G.seq.map((q, k) => `${k + 1}.${colorName(q.c)}${q.m === "pass" ? "パス" : q.m}`).join(" ");
+  return `19路盤 日本ルール コミ${komi()}目` + (S.h ? ` 置き石${S.h}子（黒）` : "") + "\n" +
+    "X=黒 O=白 .=空点（列はA〜T、Iなし。行は下が1）\n" + boardText() + "\n" +
+    `取り石: 黒${G.caps[1]} 白${G.caps[2]}` + (G.ko >= 0 ? ` コウ禁止点:${nm(G.ko % N, (G.ko / N) | 0)}` : "") + "\n" +
+    `手順: ${hist || "（なし）"}\n` +
+    `いまの手番: ${colorName(G.turn)}（${G.turn === cc ? "Claude" : "ユーザー"}）`;
+}
+function findMove(text) {
+  const s = String(text || "");
+  let m = /手\s*[:：]\s*(pass|パス|[A-HJ-Ta-hj-t]\s*(?:1[0-9]|[1-9])(?![0-9]))/i.exec(s);
+  if (m) return m[1];
+  m = /(pass|パス)|(?:^|[^A-Za-z0-9])([A-HJ-Ta-hj-t]\s*(?:1[0-9]|[1-9])(?![0-9]))/i.exec(s);
+  return m ? (m[1] || m[2]) : null;
+}
+
+const BANK = [{"id":1,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[339],"white":[318,319,320,337,356,359],"answers":[340],"explain":"S2が急所です。手順の一例: 白S2 → 黒T1 → 白R1 → 黒Q1 → 白Q2。"},{"id":2,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[2,39,40,76,78],"white":[19,38],"answers":[20],"explain":"B18が急所です。手順の一例: 黒B18 → 白A19 → 黒B19 → 白D19 → 黒A16。"},{"id":3,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[359,360],"white":[321,322,341],"answers":[358],"explain":"R1が急所です。黒がT4と抵抗しても、S2で取れます。"},{"id":4,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[2,20,21,40],"white":[0],"answers":[19,1],"explain":"A18が急所です。白がA17と抵抗しても、B19で取れます。（B19でも取れます）"},{"id":5,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[1,2,21,38,39],"white":[0],"answers":[19],"explain":"白の石は呼吸点があと1つ。A18に打つと取れます。"},{"id":6,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[0],"white":[1,2],"answers":[19],"explain":"黒の石は呼吸点があと1つ。A18に打つと取れます。"},{"id":7,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[1,19,20],"white":[21,39,60],"answers":[2,38],"explain":"C19が急所です。手順の一例: 白C19 → 黒D19 → 白A17 → 黒E19 → 白A19。（A17でも取れます）"},{"id":8,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[323,342],"white":[305,306,343,344],"answers":[304,324],"explain":"A3が急所です。黒がA4と抵抗しても、B2で取れます。（B2でも取れます）"},{"id":9,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[16],"white":[17,33,37],"answers":[35],"explain":"R18が急所です。手順の一例: 白R18 → 黒Q19 → 白Q18 → 黒T17 → 白P19。"},{"id":10,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[321,340,358],"white":[322,359],"answers":[303],"explain":"T4が急所です。白がT1と抵抗しても、T2で取れます。"},{"id":11,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[37,56],"white":[35,74,75,92,93],"answers":[36,55],"explain":"S18が急所です。手順の一例: 白S18 → 黒T19 → 白S19 → 黒R19 → 白S17。（S17でも取れます）"},{"id":12,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[285,306,307,308,345,346],"white":[325],"answers":[324],"explain":"B2が急所です。手順の一例: 黒B2 → 白A1 → 黒C1 → 白A2 → 黒D2。"},{"id":13,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[352],"white":[313,333,351],"answers":[353],"explain":"黒の石は呼吸点があと1つ。M1に打つと取れます。"},{"id":14,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[18],"white":[35,36,55],"answers":[17,37],"explain":"S19が急所です。黒がR19と抵抗しても、T18で取れます。（T18でも取れます）"},{"id":15,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[17,18],"white":[16,35,37,55,56],"answers":[36],"explain":"黒の石は呼吸点があと1つ。S18に打つと取れます。"},{"id":16,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[0,1],"white":[3,20,40],"answers":[19,2],"explain":"A18が急所です。黒がA17と抵抗しても、C19で取れます。（C19でも取れます）"},{"id":17,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[37],"white":[35,54,55,74,75],"answers":[56,36],"explain":"T17が急所です。手順の一例: 白T17 → 黒T19 → 白S19 → 黒T15 → 白S18。（S18でも取れます）"},{"id":18,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[304,305,344],"white":[342],"answers":[343,323],"explain":"B1が急所です。白がD1と抵抗しても、A2で取れます。（A2でも取れます）"},{"id":19,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[306,308,326],"white":[288,325],"answers":[324],"explain":"B2が急所です。手順の一例: 黒B2 → 白C1 → 黒B1 → 白A1 → 黒D1。"},{"id":20,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[284,300,320,340],"white":[321],"answers":[302],"explain":"S4が急所です。手順の一例: 黒S4 → 白T3 → 黒T2 → 白T1 → 黒T4。"},{"id":21,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[0,19],"white":[1,38,57,58],"answers":[20],"explain":"黒の石は呼吸点があと1つ。B18に打つと取れます。"},{"id":22,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[302,303,339,340],"white":[341,360],"answers":[359,322],"explain":"S1が急所です。白がR1と抵抗しても、T3で取れます。（T3でも取れます）"},{"id":23,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[19,20],"white":[3,21,38,41,58,60],"answers":[39],"explain":"B17が急所です。手順の一例: 白B17 → 黒B19 → 白C19 → 黒E19 → 白A19。"},{"id":24,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[15,34,55],"white":[17,18,37,74],"answers":[56],"explain":"T17が急所です。手順の一例: 黒T17 → 白T16 → 黒S18 → 白T15 → 黒R19。"},{"id":25,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[207,245,283,284],"white":[225,246,265],"answers":[227],"explain":"T8が急所です。白がT3と抵抗しても、S6で取れます。"},{"id":26,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[11,12,31],"white":[30,32,50,70],"answers":[10],"explain":"L19が急所です。黒がQ19と抵抗しても、O19で取れます。"},{"id":27,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[350,353],"white":[351],"answers":[332],"explain":"K2が急所です。白がO1と抵抗しても、L1で取れます。"},{"id":28,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[16,17,35,54,74],"white":[18,36,37],"answers":[56,55],"explain":"T17が急所です。白がT16と抵抗しても、S17で取れます。（S17でも取れます）"},{"id":29,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[12,13,32],"white":[11,31,33,49,50,52],"answers":[14,51],"explain":"P19が急所です。黒がR19と抵抗しても、O17で取れます。（O17でも取れます）"},{"id":30,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[34,36,55,71],"white":[35],"answers":[54],"explain":"R17が急所です。手順の一例: 黒R17 → 白R19 → 黒S19 → 白T19 → 黒Q19。"},{"id":31,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[311,312,332,352],"white":[351],"answers":[350],"explain":"白の石は呼吸点があと1つ。J1に打つと取れます。"},{"id":32,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[21,38,59],"white":[0,19],"answers":[1,20],"explain":"B19が急所です。白がA16と抵抗しても、B18で取れます。（B18でも取れます）"},{"id":33,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[283,303,320,321,339,359],"white":[322],"answers":[341],"explain":"白の石は呼吸点があと1つ。T2に打つと取れます。"},{"id":34,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[2,20,38,39],"white":[1],"answers":[0],"explain":"白の石は呼吸点があと1つ。A19に打つと取れます。"},{"id":35,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[20,38,39],"white":[1],"answers":[2],"explain":"C19が急所です。白がA19と抵抗しても、A18で取れます。"},{"id":36,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[170,189],"white":[149,151,208,225],"answers":[188],"explain":"S10が急所です。手順の一例: 白S10 → 黒S11 → 白R11 → 黒T6 → 白S12。"},{"id":37,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[38],"white":[20,39,59],"answers":[57],"explain":"A16が急所です。黒がA19と抵抗しても、A18で取れます。"},{"id":38,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[1,20],"white":[19,22,39,41,58],"answers":[21],"explain":"C18が急所です。手順の一例: 白C18 → 黒C19 → 白D19 → 黒E19 → 白A19。"},{"id":39,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[0],"white":[19,20,38,40],"answers":[1],"explain":"黒の石は呼吸点があと1つ。B19に打つと取れます。"},{"id":40,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":1,"black":[135,152,171,172],"white":[133],"answers":[114,115],"explain":"A13が急所です。手順の一例: 黒A13 → 白B12 → 黒B13 → 白A14 → 黒B11。（B13でも取れます）"},{"id":41,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[324,343],"white":[305,306,325,344],"answers":[323],"explain":"A2が急所です。黒がA3と抵抗しても、A1で取れます。"},{"id":42,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[313,315,316,333,352],"white":[353],"answers":[354],"explain":"N1が急所です。白がH1と抵抗しても、M2で取れます。"},{"id":43,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[132,150,151],"white":[113,131,149,187],"answers":[169],"explain":"S11が急所です。黒がT16と抵抗しても、T11で取れます。"},{"id":44,"lv":3,"category":"死活","title":"攻め方を読もう","toPlay":2,"black":[263],"white":[245,262,281,283],"answers":[244],"explain":"R7が急所です。手順の一例: 白R7 → 黒T3 → 白S6 → 黒T4 → 白R5。"},{"id":45,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[323,324,344],"white":[342],"answers":[343],"explain":"白の石は呼吸点があと1つ。B1に打つと取れます。"},{"id":46,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[37],"white":[16,17,18,54,56],"answers":[36],"explain":"黒の石は呼吸点があと1つ。S18に打つと取れます。"},{"id":47,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[340,357,358],"white":[359],"answers":[360],"explain":"白の石は呼吸点があと1つ。T1に打つと取れます。"},{"id":48,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[1,21,57,59],"white":[19,20,38],"answers":[39],"explain":"B17が急所です。白がA15と抵抗しても、A19で取れます。"},{"id":49,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[19],"white":[1,20,21,58],"answers":[38],"explain":"A17が急所です。黒がA16と抵抗しても、A19で取れます。"},{"id":50,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[342,343],"white":[324,344],"answers":[323],"explain":"黒の石は呼吸点があと1つ。A2に打つと取れます。"},{"id":51,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[187,207],"white":[188,208,224,226,243],"answers":[206],"explain":"黒の石は呼吸点があと1つ。R9に打つと取れます。"},{"id":52,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[310,329,331,348,350,351],"white":[312,349],"answers":[330],"explain":"白の石は呼吸点があと1つ。H2に打つと取れます。"},{"id":53,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[333,350,352],"white":[351],"answers":[332],"explain":"白の石は呼吸点があと1つ。K2に打つと取れます。"},{"id":54,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[35,37],"white":[16,36,55,73],"answers":[56],"explain":"T17が急所です。黒がT19と抵抗しても、S19で取れます。"},{"id":55,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[2,20,21,22,41],"white":[0,1,19,39],"answers":[38],"explain":"白の石は呼吸点があと1つ。A17に打つと取れます。"},{"id":56,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[285,286,306,323,342],"white":[304],"answers":[305],"explain":"白の石は呼吸点があと1つ。B3に打つと取れます。"},{"id":57,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[0,19],"white":[21,38,57],"answers":[1,20],"explain":"B19が急所です。黒がA15と抵抗しても、B18で取れます。（B18でも取れます）"},{"id":58,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":1,"black":[304,324],"white":[305,342],"answers":[323,343],"explain":"A2が急所です。白がA4と抵抗しても、B1で取れます。（B1でも取れます）"},{"id":59,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[8],"white":[6,7,10,26,46,48],"answers":[9,27],"explain":"K19が急所です。黒がE19と抵抗しても、J18で取れます。（J18でも取れます）"},{"id":60,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":2,"black":[283,284],"white":[264,265,281,300,302,321],"answers":[282],"explain":"R5が急所です。黒がT1と抵抗しても、T4で取れます。"},{"id":61,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[2,20,21,39,40],"white":[0,19],"answers":[1,38],"explain":"B19が急所です。白がD19と抵抗しても、A17で取れます。（A17でも取れます）"},{"id":62,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[319,338,340,357],"white":[321,359,360],"answers":[358,341],"explain":"R1が急所です。白がP1と抵抗しても、T2で取れます。（T2でも取れます）"},{"id":63,"lv":2,"category":"死活","title":"追いつめて取ろう","toPlay":1,"black":[285,286,287,324],"white":[323,342],"answers":[343,304],"explain":"B1が急所です。白がC1と抵抗しても、A3で取れます。（A3でも取れます）"},{"id":64,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[320,321,322,341],"white":[360],"answers":[359],"explain":"白の石は呼吸点があと1つ。S1に打つと取れます。"},{"id":65,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[360],"white":[358,359],"answers":[341],"explain":"黒の石は呼吸点があと1つ。T2に打つと取れます。"},{"id":66,"lv":2,"category":"手筋","title":"追いつめて取ろう","toPlay":2,"black":[343],"white":[304,305,324,325,345],"answers":[344],"explain":"C1が急所です。黒がA1と抵抗しても、A2で取れます。"},{"id":67,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[0,1,19,21,38],"white":[2,4],"answers":[3],"explain":"白の石は呼吸点があと1つ。D19に打つと取れます。"},{"id":68,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[0],"white":[19,40],"answers":[1],"explain":"黒の石は呼吸点があと1つ。B19に打つと取れます。"},{"id":69,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[12,32],"white":[13],"answers":[14],"explain":"白の石は呼吸点があと1つ。P19に打つと取れます。"},{"id":70,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[320,338,340,357,358],"white":[359,360],"answers":[341],"explain":"白の石は呼吸点があと1つ。T2に打つと取れます。"},{"id":71,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[112,132,170],"white":[151],"answers":[150],"explain":"白の石は呼吸点があと1つ。S12に打つと取れます。"},{"id":72,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[320,359],"white":[319,341,358,360],"answers":[340],"explain":"黒の石は呼吸点があと1つ。S2に打つと取れます。"},{"id":73,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[323,342],"white":[285,304,343],"answers":[324],"explain":"黒の石は呼吸点があと1つ。B2に打つと取れます。"},{"id":74,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[17,18],"white":[16,35,37,54,56],"answers":[36],"explain":"黒の石は呼吸点があと1つ。S18に打つと取れます。"},{"id":75,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":2,"black":[324,345],"white":[305,306,323,325,342],"answers":[343],"explain":"黒の石は呼吸点があと1つ。B1に打つと取れます。"},{"id":76,"lv":1,"category":"アタリ・取り","title":"アタリの石を取ろう","toPlay":1,"black":[301,303,341],"white":[322],"answers":[321],"explain":"白の石は呼吸点があと1つ。S3に打つと取れます。"}];
+
+/* ---------- 解説（図は碁のルールで検証済み） ---------- */
+const LESSONS = [{"t":"アタリ（アテ）","g":"基本の形と用語","def":"石の呼吸点（隣り合う空点）が残り1つになった状態、またはそうする手のことです。「次に打てば取れる」という警告になります。呼吸点のことは「ダメ」とも呼びます。","dia":[{"name":"atari","stones":[[2,2,2],[1,2,1],[2,1,1]],"moves":[[3,2,1,1]],"tri":[[2,3]],"cap":"黒1でアタリ。▲が白の最後の呼吸点です。","x0":0,"x1":4,"y0":0,"y1":4}],"ex":"図の黒1で、白は呼吸点が▲の1か所だけになりました。白が何もしなければ、黒が▲に打って白を取れます。アタリにされたら、逃げる（ノビる）か、取られてよい石なら放っておくかを判断します。"},{"t":"ノビ","g":"基本の形と用語","def":"自分の石から、同じ方向へ一路（一つ分）伸びる手です。アタリから逃げるときの基本の手で、呼吸点を増やして石を助けます。","dia":[{"name":"nobi","stones":[[2,2,1],[1,2,2],[2,1,2],[3,2,2]],"moves":[[2,3,1,1]],"tri":[],"cap":"黒はアタリ。黒1とノビると、呼吸点が1つから3つに増えます。","x0":0,"x1":4,"y0":0,"y1":4}],"ex":"黒の1子は白に3方向を囲まれ、呼吸点が1つしかありません。黒1とノビると、2子の呼吸点は3つになり、すぐには取られません。ただし、ノビても呼吸点が増えない形（相手の石で囲まれた狭い場所など）では逃げきれません。ノビる前に、伸びた先の呼吸点を数えましょう。"},{"t":"ツギ・断点・ノゾキ","g":"基本の形と用語","def":"石と石がつながっていない弱点を「断点」といいます。断点を守って石をつなぐ手が「ツギ」、断点を狙うぞと見せる手が「ノゾキ」です。","dia":[{"name":"tsugi","stones":[[1,1,1],[2,2,1]],"moves":[[2,1,2,1],[1,2,1,2]],"tri":[],"cap":"白1がノゾキ、黒2がツギ。","x0":0,"x1":3,"y0":0,"y1":3}],"ex":"黒の斜めの2子は、2か所の点（白1と黒2の場所）のどちらかを取られると切られる形です。白1が片方に打って「もう一方に打って切るぞ」と迫るのがノゾキで、黒2とつなぐのがツギです。切られても困らない場合は、ツがずに別の場所へ打つ（手抜き）こともあります。"},{"t":"キリ","g":"基本の形と用語","def":"相手の石の連絡を断って、2つに分ける手です。分断された石は呼吸点が減って弱くなり、攻めの目標になります。","dia":[{"name":"kiri","stones":[[1,1,1],[2,2,1],[2,1,2]],"moves":[[1,2,2,1]],"tri":[],"cap":"白1がキリ。黒の2子が分断されました。","x0":0,"x1":3,"y0":0,"y1":3}],"ex":"ノゾキの図で黒がツがなかった場合、白1と切られます。黒の2子はバラバラになり、どちらも攻められやすくなります。切る前には「切った石が逆にアタリにされないか」を確認しましょう。この図では、切った白の2子とも呼吸点が2つ以上あるので安全です。"},{"t":"ツケ・ハネ・ヒキ・ハイ・コスミ","g":"基本の形と用語","def":"石の動かし方の基本用語です。","dia":[],"ex":"・ツケ: 相手の石に接して打つ手。戦いのきっかけ作りによく使います。\n・ハネ: 相手の石の先端に斜めに接して打ち、相手の進路を押さえる手。\n・ヒキ: 一路後ろへ下がって、形を整えたり守ったりする手。\n・ハイ: 二線や一線を這うように進む手。\n・コスミ: 斜めに一つ進む手。斜めの2子は、ノゾキの図のように断点が2つありますが、同時には切られないので意外としっかりつながっています。\n・ダメヅマリ: 呼吸点が少なくて、窮屈になっている状態。"},{"t":"シチョウ（梯子）","g":"手筋","def":"アタリにして相手が逃げたらまたアタリ、を繰り返し、石を斜めに追いかけ続けて盤の端で取る手筋です。逃げる側は、一路伸びるたびに呼吸点が2つしか残らないため、アタリをかけ続けられます。","dia":[{"name":"shicho","stones":[[3,3,2],[2,2,1],[3,2,1],[4,3,1]],"moves":[[3,4,1,1],[2,3,2,2],[1,3,1,3],[2,4,2,4],[2,5,1,5],[1,4,2,6],[0,4,1,7],[1,5,2,8]],"tri":[],"cap":"黒1のアタリから、白が逃げるたびに黒がアタリを続けます（図は最初の8手）。","x0":-1,"x1":5,"y0":1,"y1":6}],"ex":"図は黒1のアタリから始まり、白2、黒3…と斜めに進む様子です（最初の8手）。この形を最後まで続けると、盤の端に着いたところで白が取られます。\n注意点: 逃げる側の石が行く先に1つでもあると、呼吸点が増えて逃げきられます（これを「シチョウアタリ」といいます）。シチョウで取りにいく前に、行く先に相手の石がないか、必ず確認しましょう。"},{"t":"ウッテガエシ（打って返し）","g":"手筋","def":"わざと石を一つ相手に取らせ、取った相手の石を逆に取り返して、大きく取る手筋です。","dia":[],"ex":"相手が石を取ると、その取った石が自分の呼吸点を減らして、かえって弱くなる形があります。そこを狙って、まず捨て石（相手に取らせる石）を打ち、取らせたあとに、取り返して大きく取ります。\nコツは、捨て石を取らせた「後の形」を先に読むことです。取られて終わりにならず、取り返せる形かどうかを確認してから打ちます。"},{"t":"手筋の前の確認リスト","g":"手筋","def":"切る、アタリにする、逃げる、の前に確認すること。","dia":[],"ex":"1. 自分の石の呼吸点（ダメ）を数える。アタリになっていないか。\n2. 切る前に、切った石がアタリにされないか確認する。\n3. 自分の断点と相手の断点を探す。\n4. アタリにする前に、相手の逃げ道（ノビる先）の呼吸点を数える。\n5. シチョウは、行く先に相手の石（シチョウアタリ）がないか確認する。"}];
+function lessonSvg(d) {
+  const C2 = 30, w = (d.x1 - d.x0 + 1) * C2, hh = (d.y1 - d.y0 + 1) * C2;
+  const px = x => (x - d.x0) * C2 + C2 / 2, py = y => (y - d.y0) * C2 + C2 / 2;
+  let s = '<rect width="' + w + '" height="' + hh + '" fill="#d6aa60"/>';
+  for (let x = d.x0; x <= d.x1; x++) s += '<line x1="' + px(x) + '" y1="0" x2="' + px(x) + '" y2="' + hh + '" stroke="#3a2e1c" stroke-width="1"/>';
+  for (let y = d.y0; y <= d.y1; y++) s += '<line x1="0" y1="' + py(y) + '" x2="' + w + '" y2="' + py(y) + '" stroke="#3a2e1c" stroke-width="1"/>';
+  const stone = (x, y, c, n) => {
+    s += '<circle cx="' + (px(x) + 1) + '" cy="' + (py(y) + 1.5) + '" r="13" fill="#000" opacity=".25"/>' +
+      '<circle cx="' + px(x) + '" cy="' + py(y) + '" r="13" fill="' + (c === 1 ? "#161616" : "#f6f3ea") + '" stroke="' + (c === 1 ? "#000" : "#8c8676") + '" stroke-width="1"/>';
+    if (n) s += '<text x="' + px(x) + '" y="' + (py(y) + 5) + '" font-size="14" font-weight="700" text-anchor="middle" fill="' + (c === 1 ? "#fff" : "#111") + '">' + n + '</text>';
+  };
+  for (const q of d.stones) stone(q[0], q[1], q[2], 0);
+  for (const q of d.moves) stone(q[0], q[1], q[2], q[3]);
+  for (const q of d.tri || []) s += '<polygon points="' + px(q[0]) + ',' + (py(q[1]) - 9) + ' ' + (px(q[0]) - 9) + ',' + (py(q[1]) + 7) + ' ' + (px(q[0]) + 9) + ',' + (py(q[1]) + 7) + '" fill="none" stroke="#c0392b" stroke-width="2.5"/>';
+  return '<svg class="dia" viewBox="0 0 ' + w + ' ' + hh + '" role="img" aria-label="解説図">' + s + '</svg>';
+}
+function renderLessons() {
+  const root = $("lessonBody"); root.textContent = "";
+  let g = "";
+  for (const l of LESSONS) {
+    if (l.g !== g) { g = l.g; const h = document.createElement("div"); h.className = "lgroup"; h.textContent = g; root.append(h); }
+    const dt = document.createElement("details"); dt.className = "lesson";
+    const sm = document.createElement("summary"); sm.textContent = l.t; dt.append(sm);
+    const body = document.createElement("div");
+    const p1 = document.createElement("p"); p1.textContent = l.def; body.append(p1);
+    for (const d of l.dia) {
+      const wrap = document.createElement("div"); wrap.innerHTML = lessonSvg(d); body.append(wrap);
+      const cp = document.createElement("p"); cp.className = "dcap"; cp.textContent = d.cap; body.append(cp);
+    }
+    const p2 = document.createElement("p"); p2.textContent = l.ex; body.append(p2);
+    dt.append(body); root.append(dt);
+  }
+}
+
+/* ---------- 学習機能（毎日の一問・弱点・学びノート） ---------- */
+const CATS = ["アタリ・取り", "逃げ・つなぎ", "手筋", "死活", "方向・形", "ヨセ"];
+const LKEY = "shido-go-learn-v1";
+let L = { days: [], weak: {}, notes: [], review: [], seen: [] };
+try {
+  const t = localStorage.getItem(LKEY);
+  if (t) {
+    const o = JSON.parse(t);
+    if (o && typeof o === "object") L = { days: Array.isArray(o.days) ? o.days : [], weak: o.weak && typeof o.weak === "object" ? o.weak : {}, notes: Array.isArray(o.notes) ? o.notes : [], review: Array.isArray(o.review) ? o.review : [], seen: Array.isArray(o.seen) ? o.seen : [] };
+  }
+} catch (e) {}
+let Q = null, qMsg = "";
+function saveL() { try { localStorage.setItem(LKEY, JSON.stringify(L)); } catch (e) {} }
+function dayStr(d) { const t = d || new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); }
+function streak() {
+  const set = new Set(L.days), d = new Date();
+  if (!set.has(dayStr(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayStr(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function bumpWeak(c, v) { if (!CATS.includes(c)) return; L.weak[c] = Math.max(0, (+L.weak[c] || 0) + v); saveL(); }
+function addNote(src, cat, text) {
+  L.notes.unshift({ t: Date.now(), src, cat: CATS.includes(cat) ? cat : "", text: String(text).slice(0, 300) });
+  L.notes = L.notes.slice(0, 100); saveL();
+}
+function topWeak() {
+  let b = "", m = 0.99;
+  for (const c of CATS) if ((+L.weak[c] || 0) > m) { m = +L.weak[c]; b = c; }
+  return b;
+}
+function pickProblem() {
+  const lvs = { beginner: [1], kyu1: [1, 2], kyu2: [2, 3], dan: [3, 2] }[S.level] || [1, 2];
+  let pool = BANK.filter(p => lvs.includes(p.lv) && !L.seen.includes(p.id));
+  if (!pool.length) { L.seen = []; pool = BANK.filter(p => lvs.includes(p.lv)); }
+  const f = topWeak(), fp = f ? pool.filter(p => p.category === f) : [];
+  const from = fp.length && Math.random() < 0.7 ? fp : pool;
+  return from[Math.floor(Math.random() * from.length)];
+}
+function nextProblem() {
+  const due = L.review.find(r => r.due <= Date.now());
+  if (due) { Q = { p: due.p, review: due, tries: 0, done: false, tapped: -1 }; qMsg = ""; renderDaily(); return; }
+  const p = pickProblem();
+  L.seen.push(p.id); L.seen = L.seen.slice(-40); saveL();
+  Q = { p, review: null, tries: 0, done: false, tapped: -1 }; qMsg = ""; renderDaily();
+}
+function answerTap(i) {
+  if (!Q || Q.done) return;
+  const p = Q.p;
+  if (p.black.includes(i) || p.white.includes(i)) return;
+  Q.tapped = i;
+  if (p.answers.includes(i)) { finishQ(Q.tries === 0 ? "ok" : "late"); return; }
+  Q.tries++;
+  qMsg = Q.tries >= 2 ? "不正解です。考えてもわからないときは「答えを見る」を押してください。" : "惜しい、別の手を考えてみましょう。";
+  renderDaily();
+}
+function finishQ(res) {
+  const p = Q.p, steps = [1, 3, 7, 14];
+  Q.done = true; Q.result = res;
+  if (!L.days.includes(dayStr())) { L.days.push(dayStr()); L.days = L.days.slice(-400); }
+  if (res === "ok") {
+    bumpWeak(p.category, -0.5);
+    if (Q.review) {
+      Q.review.step++;
+      if (Q.review.step >= steps.length) L.review = L.review.filter(r => r !== Q.review);
+      else Q.review.due = Date.now() + steps[Q.review.step] * 864e5;
+    }
+    qMsg = "正解です！";
+  } else {
+    bumpWeak(p.category, 1);
+    if (Q.review) { Q.review.step = 0; Q.review.due = Date.now() + steps[0] * 864e5; }
+    else { L.review.push({ p, step: 0, due: Date.now() + steps[0] * 864e5 }); L.review = L.review.slice(-50); }
+    addNote("問題", p.category, (p.title ? p.title + "：" : "") + p.explain);
+    qMsg = res === "late" ? "正解です（やり直し）。明日もう一度出します。" : "正解を表示しました。明日もう一度出します。";
+  }
+  saveL(); renderDaily(); renderLearn();
+}
+function drawProblem() {
+  const p = Q.p, all = [...p.black, ...p.white, ...p.answers];
+  const xs = all.map(i => i % N), ys = all.map(i => (i / N) | 0);
+  const x0 = Math.max(0, Math.min(...xs) - 2), x1 = Math.min(N - 1, Math.max(...xs) + 2);
+  const y0 = Math.max(0, Math.min(...ys) - 2), y1 = Math.min(N - 1, Math.max(...ys) + 2);
+  const vx = M + x0 * C - C / 2, vy = M + y0 * C - C / 2, vw = (x1 - x0 + 1) * C, vh = (y1 - y0 + 1) * C;
+  Q.vb = { vx, vy, vw, vh, x0, x1, y0, y1 };
+  const pp = v => M + v * C;
+  let s = '<defs><radialGradient id="qb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6b6b6b"/><stop offset="1" stop-color="#0d0d0d"/></radialGradient>' +
+    '<radialGradient id="qw" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfc9bb"/></radialGradient></defs>';
+  s += `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#d6aa60"/>`;
+  const ya = pp(y0) - (y0 > 0 ? C / 2 : 0), yb = pp(y1) + (y1 < N - 1 ? C / 2 : 0);
+  const xa = pp(x0) - (x0 > 0 ? C / 2 : 0), xb = pp(x1) + (x1 < N - 1 ? C / 2 : 0);
+  for (let x = x0; x <= x1; x++) s += `<line x1="${pp(x)}" y1="${ya}" x2="${pp(x)}" y2="${yb}" stroke="#3a2e1c" stroke-width="${x === 0 || x === N - 1 ? 1.8 : 1}"/>`;
+  for (let y = y0; y <= y1; y++) s += `<line x1="${xa}" y1="${pp(y)}" x2="${xb}" y2="${pp(y)}" stroke="#3a2e1c" stroke-width="${y === 0 || y === N - 1 ? 1.8 : 1}"/>`;
+  for (const a of [3, 9, 15]) for (const b of [3, 9, 15]) if (a >= x0 && a <= x1 && b >= y0 && b <= y1) s += `<circle cx="${pp(a)}" cy="${pp(b)}" r="3.6" fill="#3a2e1c"/>`;
+  const stone = (i, c) => {
+    const cx = pp(i % N), cy = pp((i / N) | 0);
+    return `<circle cx="${cx + 1.2}" cy="${cy + 1.8}" r="14.2" fill="#000" opacity=".28"/><circle cx="${cx}" cy="${cy}" r="14.2" fill="url(#${c === 1 ? "qb" : "qw"})"${c === 2 ? ' stroke="#9a9484" stroke-width=".8"' : ""}/>`;
+  };
+  p.black.forEach(i => { s += stone(i, 1); });
+  p.white.forEach(i => { s += stone(i, 2); });
+  const ring = (i, col, dash) => `<circle cx="${pp(i % N)}" cy="${pp((i / N) | 0)}" r="16" fill="none" stroke="${col}" stroke-width="3"${dash ? ' stroke-dasharray="5 3"' : ""}/>`;
+  if (!Q.done && Q.tapped >= 0 && Q.tries > 0) s += ring(Q.tapped, "#c0392b", false);
+  if (Q.done) for (const i of p.answers) s += ring(i, Q.result === "ok" ? "#2f8f4e" : "#2b6cb0", Q.result !== "ok");
+  const el = $("qboard");
+  el.setAttribute("viewBox", vx + " " + vy + " " + vw + " " + vh);
+  el.innerHTML = s;
+}
+function renderDaily() {
+  const done = L.days.includes(dayStr()), due = L.review.filter(r => r.due <= Date.now()).length, tw = topWeak();
+  $("dailySum").textContent = "今日の一問（連続" + streak() + "日" + (done ? " ✓" : "") + "）";
+  $("dailyInfo").textContent = "連続" + streak() + "日 · 今日の一問: " + (done ? "完了" : "未完了") + " · 復習待ち" + due + "問" + (tw ? " · 重点: " + tw : "");
+  $("qwrap").hidden = !Q;
+  if (Q) drawProblem();
+  let t = "";
+  if (Q) {
+    t = "【" + Q.p.category + "】" + (Q.p.title ? Q.p.title + "　" : "") + (Q.p.toPlay === 1 ? "黒" : "白") + "番" + (Q.review ? "（復習）" : "") + "\n";
+    if (Q.done) t += Q.p.explain + "\n";
+    t += qMsg;
+  } else t = qMsg || "毎日1問、詰碁や手筋の問題に挑戦します。ボタンを押すと問題が出ます。";
+  $("qText").textContent = t.trim();
+  const qa = $("qActions"); qa.textContent = "";
+  if (Q && !Q.done) addBtn(qa, "答えを見る", () => finishQ("shown"));
+  addBtn(qa, Q ? (Q.done ? "次の問題" : "問題を替える") : "今日の問題を出す", nextProblem);
+}
+$("qboard").addEventListener("click", e => {
+  if (!Q || Q.done || !Q.vb) return;
+  const rc = e.currentTarget.getBoundingClientRect(), b = Q.vb;
+  const X = b.vx + (e.clientX - rc.left) / rc.width * b.vw, Y = b.vy + (e.clientY - rc.top) / rc.height * b.vh;
+  const x = Math.round((X - M) / C), y = Math.round((Y - M) / C);
+  if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) return;
+  answerTap(y * N + x);
+});
+function renderLearn() {
+  renderDaily();
+  $("learnStats").textContent = "連続" + streak() + "日 · 学習した日 " + L.days.length + "日 · ノート" + L.notes.length + "件";
+  const w = $("weakBars"); w.textContent = "";
+  const mx = Math.max(1, ...CATS.map(c => +L.weak[c] || 0));
+  for (const c of CATS) {
+    const v = +L.weak[c] || 0;
+    const row = document.createElement("div");
+    row.style.cssText = "display:grid;grid-template-columns:7em 1fr 2.5em;gap:8px;align-items:center;font-size:13px;margin:4px 0";
+    const lb = document.createElement("span"); lb.textContent = c;
+    const bar = document.createElement("div"); bar.style.cssText = "height:10px;background:var(--rule);border-radius:5px;overflow:hidden";
+    const fill = document.createElement("div"); fill.style.cssText = "height:100%;background:var(--accent);width:" + Math.round(v / mx * 100) + "%";
+    bar.append(fill);
+    const nv = document.createElement("span"); nv.style.textAlign = "right"; nv.textContent = String(Math.round(v * 10) / 10);
+    row.append(lb, bar, nv); w.append(row);
+  }
+  const nl = $("noteList"); nl.textContent = "";
+  if (!L.notes.length) { const li = document.createElement("li"); li.textContent = "まだノートはありません。対局後の講評や、間違えた問題から自動で溜まります。"; nl.append(li); }
+  for (const n of L.notes) {
+    const d = new Date(n.t), li = document.createElement("li"), b = document.createElement("b");
+    b.textContent = (d.getMonth() + 1) + "/" + d.getDate() + " " + n.src + (n.cat ? "・" + n.cat : "") + "　";
+    li.append(b, n.text); nl.append(li);
+  }
+}
+
+/* ---------- 投了・SGF ---------- */
+function doResign() {
+  if (phase() !== "play") return;
+  if (!resignArm) {
+    resignArm = true; renderUI();
+    setTimeout(() => { if (resignArm) { resignArm = false; renderUI(); } }, 4000);
+    return;
+  }
+  resignArm = false; S.resign = S.user; pending = -1; save(); render();
+}
+function sgfText() {
+  const BS = String.fromCharCode(92);
+  const esc = t => String(t).split(BS).join(BS + BS).split("]").join(BS + "]");
+  const co = (x, y) => String.fromCharCode(97 + x) + String.fromCharCode(97 + y);
+  const re = S.resign ? `RE[${S.resign === 1 ? "W" : "B"}+R]` : "";
+  let s = `(;GM[1]FF[4]CA[UTF-8]SZ[19]RU[Japanese]KM[${komi()}]PB[${S.user === 1 ? "あなた" : "Claude"}]PW[${S.user === 2 ? "あなた" : "Claude"}]${re}`;
+  if (S.h) s += `HA[${S.h}]AB` + HANDI[S.h].map(([x, y]) => `[${co(x, y)}]`).join("");
+  G.seq.forEach((q, k) => {
+    const p = q.m === "pass" ? null : parse(q.m);
+    s += `;${q.c === 1 ? "B" : "W"}[${p ? co(p.x, p.y) : ""}]`;
+    const c = S.comments[k];
+    if (c) s += `C[${esc(c.text || c)}]`;
+  });
+  return s + ")";
+}
+$("btnSgf").addEventListener("click", async () => {
+  const t = sgfText(), ta = $("sgfBox");
+  ta.hidden = false; ta.value = t;
+  try { await navigator.clipboard.writeText(t); sgfMsg = "SGFをコピーしました。"; }
+  catch (e) { ta.select(); sgfMsg = "自動コピーできませんでした。枠内を全選択してコピーしてください。"; }
+  renderUI();
+});
+
+/* ---------- 設定・手動 ---------- */
+$("btnStart").addEventListener("click", () => {
+  S = { h: +$("selH").value, user: +$("selUser").value, level: $("selLevel").value, moves: [], comments: {}, resign: 0 };
+  resignArm = false; pending = -1; dead = new Set(); errMsg = ""; manualMsg = ""; copyMsg = "";
+  save(); derive(); render();
+  $("newgame").open = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("btnCopy").addEventListener("click", async () => {
+  const t = "あなたは囲碁の指導者です。私と19路盤で指導碁を打っています。あなたは" + colorName(3 - S.user) + "番です。\n私の棋力: " + LV[S.level] + "\n" + positionText() +
+    "\n\n合法な次の一手を1つ選び、返信の1行目を「手: D4」の形式（パスは「手: pass」）で書いてください。続けて、私の直前の手への短評と、あなたの手の狙いを日本語で2文以内で書いてください。";
+  const ta = $("posText"); ta.hidden = false; ta.value = t;
+  try { await navigator.clipboard.writeText(t); copyMsg = "コピーしました。Claudeのチャットに貼り付けて送ってください。"; }
+  catch (e) { ta.select(); copyMsg = "自動コピーできませんでした。枠内を全選択してコピーしてください。"; }
+  renderUI();
+});
+$("btnManual").addEventListener("click", () => {
+  const txt = $("manualMove").value;
+  if (phase() !== "play") { manualMsg = "終局しています。"; return renderUI(); }
+  if (G.turn === S.user) { manualMsg = "いまはあなたの番です。先に盤に打ってください。"; return renderUI(); }
+  const tok = findMove(txt), v = tok ? parse(tok) : null;
+  if (!v) { manualMsg = "手の座標を読み取れません。返信の1行目が「手: D4」の形か確認してください。"; return renderUI(); }
+  const comment = txt.trim().replace(/^手\s*[:：][^\n]*\n?/, "").trim().slice(0, 300);
+  if (v === "pass") { $("manualMove").value = ""; commit("pass", comment); return; }
+  const r = tryPlay({ board: G.board, ko: G.ko }, v.y * N + v.x, G.turn);
+  if (r.error) { manualMsg = nm(v.x, v.y) + ": " + r.error + "。別の手を返してもらってください。"; return renderUI(); }
+  $("manualMove").value = "";
+  commit(nm(v.x, v.y), comment);
+});
+$("btnNote").addEventListener("click", () => {
+  const t = $("noteIn").value.trim();
+  if (!t) return;
+  const c = $("noteCat").value;
+  addNote("メモ", c, t);
+  if (c) bumpWeak(c, 1);
+  $("noteIn").value = "";
+  renderLearn();
+});
+
+/* ---------- 起動 ---------- */
+load(); derive();
+$("selH").value = String(S.h); $("selUser").value = String(S.user); $("selLevel").value = S.level;
+$("newgame").open = S.moves.length === 0;
+for (const c of CATS) { const o = document.createElement("option"); o.value = c; o.textContent = c; $("noteCat").append(o); }
+$("chkAtari").checked = showAtari; $("chkNums").checked = showNums;
+$("chkAtari").addEventListener("change", e => {
+  showAtari = e.target.checked;
+  try { localStorage.setItem("shido-go-atari", showAtari ? "1" : "0"); } catch (err) {}
+  render();
+});
+$("chkNums").addEventListener("change", e => {
+  showNums = e.target.checked;
+  try { localStorage.setItem("shido-go-nums", showNums ? "1" : "0"); } catch (err) {}
+  render();
+});
+$("chkQuick").checked = quick;
+$("chkQuick").addEventListener("change", e => {
+  quick = e.target.checked; pending = -1;
+  try { localStorage.setItem("shido-go-quick", quick ? "1" : "0"); } catch (err) {}
+  render();
+});
+renderLessons();
+render();
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
